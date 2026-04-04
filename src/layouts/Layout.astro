@@ -8,15 +8,12 @@ interface Props {
 
 const { 
   title, 
-  // Descripción por defecto para los buscadores
   description = "Análisis CFD avanzado y diseño CAD para aeronaves, drones FPV y VTOLs. Validación virtual para optimizar el vuelo píxel a píxel.",
-  // Imagen por defecto que saldrá al compartir el link
   image = "/images/aerogen-og.jpg" 
 } = Astro.props;
 
-// Construimos la URL oficial (esto evita penalizaciones de Google por contenido duplicado)
-// Nota: Cambiaremos el dominio cuando compres el definitivo.
-const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://tu-dominio-temporal.com');
+// Solución al error: Usamos la URL actual segura de Astro en lugar de forzar una nueva
+const canonicalURL = Astro.url.href;
 ---
 
 <!doctype html>
