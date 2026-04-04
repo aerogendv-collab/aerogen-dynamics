@@ -1,19 +1,32 @@
 ---
+import '../styles/global.css';
+
 interface Props {
   title: string;
+  description?: string;
 }
 
-const { title } = Astro.props;
+const { 
+  title, 
+  description = "Análisis CFD avanzado y diseño CAD para aeronaves, drones FPV y VTOLs. Validación virtual para optimizar el vuelo píxel a píxel."
+} = Astro.props;
 ---
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+
     <title>{title}</title>
+    <meta name="title" content={title} />
+    <meta name="description" content={description} />
+    <meta name="keywords" content="CFD, aerodinámica, drones FPV, VTOL, diseño CAD, simulación térmica, Ansys Fluent, ingeniería aeroespacial" />
   </head>
-  <body class="bg-slate-950 text-slate-50 font-sans">
+  
+  <body class="bg-slate-950 text-slate-50 font-sans antialiased selection:bg-blue-500/30 selection:text-blue-200">
     <slot />
   </body>
 </html>
