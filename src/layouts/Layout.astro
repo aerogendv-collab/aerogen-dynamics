@@ -1,48 +1,46 @@
 ---
-import '../styles/global.css';
+import CookieBanner from '../components/CookieBanner.astro';
 
+// Configuramos las propiedades que puede recibir nuestro molde
 interface Props {
   title: string;
   description?: string;
+  image?: string;
 }
 
+// Valores por defecto (si no le pasamos nada, pondrá estos)
 const { 
   title, 
-  description = "Análisis CFD avanzado y diseño CAD para aeronaves, drones FPV y VTOLs. Validación virtual para optimizar el vuelo píxel a píxel."
+  description = "Análisis CFD avanzado y diseño CAD para startups de drones, VTOLs y movilidad eléctrica. Validación virtual antes de fabricar.", 
+  image = "/speedybee-cad.jpg" // <- La imagen que saldrá al compartir
 } = Astro.props;
-import CookieBanner from '../components/CookieBanner.astro';
 ---
 
 <!doctype html>
 <html lang="es" class="scroll-smooth">
   <head>
-    <!-- Google Tag Manager -->
-<script is:inline>
-(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','GTM-THKM6638');</script>
-<!-- End Google Tag Manager -->
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <meta name="viewport" content="width=device-width" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="generator" content={Astro.generator} />
+    
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={Astro.url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL(image, Astro.url)} />
+
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content={Astro.url} />
+    <meta property="twitter:title" content={title} />
+    <meta property="twitter:description" content={description} />
+    <meta property="twitter:image" content={new URL(image, Astro.url)} />
 
     <title>{title}</title>
-    <meta name="title" content={title} />
-    <meta name="description" content={description} />
-    <meta name="keywords" content="CFD, aerodinámica, drones FPV, VTOL, diseño CAD, simulación térmica, Ansys Fluent, ingeniería aeroespacial" />
   </head>
-  
-  <body class="bg-slate-950 text-slate-50 font-sans antialiased selection:bg-blue-500/30 selection:text-blue-200">
-    <!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-THKM6638"
-height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-<!-- End Google Tag Manager (noscript) -->
+  <body class="bg-slate-950 text-slate-300 antialiased selection:bg-sky-500/30 selection:text-sky-200">
     <slot />
-      <CookieBanner />
-    </body>
-  </html>
+    <CookieBanner />
   </body>
 </html>
