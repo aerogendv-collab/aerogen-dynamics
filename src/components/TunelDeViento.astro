@@ -1,0 +1,203 @@
+---
+---
+<div class="w-full max-w-5xl mx-auto my-12 bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-2xl relative font-sans">
+  
+  <div class="absolute top-0 left-0 w-full p-6 bg-gradient-to-b from-slate-950/80 to-transparent z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div>
+      <h3 class="text-xl font-bold text-slate-100">Simulador Aerodinámico</h3>
+      <p class="text-sm text-slate-400">Prueba de perfil alar en tiempo real</p>
+    </div>
+    
+    <div class="flex gap-6 w-full md:w-auto">
+      <div class="flex flex-col w-full md:w-48">
+        <label for="aoaSlider" class="text-xs font-semibold text-slate-300 mb-2 flex justify-between">
+          Ángulo de Ataque <span id="aoaValue" class="text-cyan-400">0°</span>
+        </label>
+        <input type="range" id="aoaSlider" min="-10" max="25" value="0" class="w-full accent-cyan-500">
+      </div>
+      
+      <div class="flex flex-col w-full md:w-48">
+        <label for="speedSlider" class="text-xs font-semibold text-slate-300 mb-2 flex justify-between">
+          Velocidad del Viento <span id="speedValue" class="text-cyan-400">50%</span>
+        </label>
+        <input type="range" id="speedSlider" min="10" max="100" value="50" class="w-full accent-cyan-500">
+      </div>
+    </div>
+  </div>
+
+  <div class="absolute bottom-6 left-6 z-10 bg-slate-950/80 backdrop-blur-md border border-slate-800 p-4 rounded-xl flex gap-6">
+    <div>
+      <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Sustentación (Lift)</p>
+      <p class="text-2xl font-mono font-bold text-green-400" id="liftValue">000</p>
+    </div>
+    <div>
+      <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Resistencia (Drag)</p>
+      <p class="text-2xl font-mono font-bold text-rose-400" id="dragValue">000</p>
+    </div>
+    <div id="stallWarning" class="hidden items-center justify-center bg-rose-500/20 text-rose-400 px-3 rounded text-sm font-bold border border-rose-500/50 animate-pulse">
+      ¡ENTRADA EN PÉRDIDA!
+    </div>
+  </div>
+
+  <canvas id="cfdCanvas" class="w-full h-[400px] md:h-[500px] block cursor-crosshair"></canvas>
+</div>
+
+<script>
+  // Lógica del Canvas y Partículas
+  const canvas = document.getElementById('cfdCanvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d');
+  
+  const aoaSlider = document.getElementById('aoaSlider') as HTMLInputElement;
+  const speedSlider = document.getElementById('speedSlider') as HTMLInputElement;
+  const aoaValueLabel = document.getElementById('aoaValue');
+  const speedValueLabel = document.getElementById('speedValue');
+  const liftValueLabel = document.getElementById('liftValue');
+  const dragValueLabel = document.getElementById('dragValue');
+  const stallWarning = document.getElementById('stallWarning');
+
+  let width = canvas.width = canvas.offsetWidth;
+  let height = canvas.height = canvas.offsetHeight;
+  
+  // Resize handler
+  window.addEventListener('resize', () => {
+    width = canvas.width = canvas.offsetWidth;
+    height = canvas.height = canvas.offsetHeight;
+  });
+
+  // Variables de control
+  let angleOfAttack = 0;
+  let windSpeed = 50;
+  let isStalled = false;
+
+  // Sistema de partículas
+  class Particle {
+    x: number;
+    y: number;
+    baseY: number;
+    speed: number;
+    size: number;
+    color: string;
+    
+    constructor(startX = null) {
+      this.reset(startX);
+    }
+    
+    reset(startX = null) {
+      this.x = startX !== null ? startX : -10;
+      this.baseY = Math.random() * height;
+      this.y = this.baseY;
+      this.speed = (windSpeed / 10) * (0.8 + Math.random() * 0.4);
+      this.size = Math.random() * 1.5 + 0.5;
+      this.color = `rgba(56, 189, 248, ${Math.random() * 0.5 + 0.2})`; // cyan-400 con opacidad
+    }
+
+    update() {
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const distToCenter = this.x - centerX;
+      
+      this.speed = (windSpeed / 10) * (0.8 + Math.random() * 0.4);
+      this.x += this.speed;
+
+      // Lógica de deflexión aerodinámica (Aproximación visual)
+      let deflection = 0;
+      
+      if (this.x > centerX - 150 && this.x < centerX + 200) {
+        // Cerca del ala
+        const influence = Math.max(0, 150 - Math.abs(this.baseY - centerY)) / 150;
+        
+        if (isStalled && this.baseY < centerY && this.x > centerX) {
+          // Turbulencia por entrada en pérdida (encima y detrás del ala)
+          deflection = (Math.random() - 0.5) * angleOfAttack * 2 * influence;
+          this.color = `rgba(244, 63, 94, ${Math.random() * 0.6 + 0.2})`; // rose-400 para turbulencia
+        } else {
+          // Flujo laminar guiado por el ángulo
+          deflection = -Math.sin(angleOfAttack * Math.PI / 180) * 150 * influence * Math.cos((distToCenter / 200) * Math.PI / 2);
+          this.color = `rgba(56, 189, 248, ${Math.random() * 0.5 + 0.2})`; // Vuelve a azul
+        }
+      }
+
+      this.y = this.baseY + deflection;
+
+      if (this.x > width + 10) this.reset(-10);
+    }
+
+    draw() {
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Inicializar partículas
+  const particles = Array.from({ length: 400 }, () => new Particle(Math.random() * width));
+
+  // Dibujar el perfil alar
+  function drawAirfoil() {
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(-angleOfAttack * Math.PI / 180);
+    
+    ctx.beginPath();
+    // Forma aproximada de un perfil NACA asimétrico
+    ctx.moveTo(80, 0); // Borde de fuga
+    ctx.bezierCurveTo(20, -15, -60, -25, -80, 0); // Extradós (arriba)
+    ctx.bezierCurveTo(-60, 10, 20, 5, 80, 0); // Intradós (abajo)
+    
+    // Gradiente metálico
+    const grd = ctx.createLinearGradient(-80, -20, 80, 20);
+    grd.addColorStop(0, "#94a3b8"); // slate-400
+    grd.addColorStop(1, "#334155"); // slate-700
+    
+    ctx.fillStyle = grd;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.stroke();
+    
+    ctx.restore();
+  }
+
+  // Bucle de animación
+  function animate() {
+    ctx.fillStyle = '#0f172a'; // bg-slate-900
+    ctx.fillRect(0, 0, width, height);
+
+    // Actualizar estados
+    angleOfAttack = parseInt(aoaSlider.value);
+    windSpeed = parseInt(speedSlider.value);
+    isStalled = angleOfAttack > 15;
+
+    // Actualizar UI
+    aoaValueLabel.innerText = `${angleOfAttack}°`;
+    speedValueLabel.innerText = `${windSpeed}%`;
+
+    // Calcular Lift y Drag falsos pero lógicos
+    let lift = (windSpeed * 0.5) * Math.sin(angleOfAttack * Math.PI / 180) * 10;
+    if (isStalled) lift = lift * 0.3; // Cae en pérdida
+    let drag = (windSpeed * 0.2) + Math.pow(Math.abs(angleOfAttack), 2) * 0.5 * (windSpeed / 50);
+
+    liftValueLabel.innerText = Math.max(0, Math.round(lift)).toString().padStart(3, '0');
+    dragValueLabel.innerText = Math.round(drag).toString().padStart(3, '0');
+
+    if (isStalled) {
+      stallWarning.classList.remove('hidden');
+      stallWarning.classList.add('flex');
+    } else {
+      stallWarning.classList.add('hidden');
+      stallWarning.classList.remove('flex');
+    }
+
+    // Dibujar elementos
+    particles.forEach(p => {
+      p.update();
+      p.draw();
+    });
+    drawAirfoil();
+
+    requestAnimationFrame(animate);
+  }
+
+  animate();
+</script>

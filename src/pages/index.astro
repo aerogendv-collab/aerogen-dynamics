@@ -10,6 +10,7 @@ const allPosts = await getCollection('blog');
 const latestPosts = allPosts
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
   .slice(0, 2); 
+import TunelDeViento from '../components/TunelDeViento.astro';
 ---
 
 <Layout title="Aerogen Dynamics | CFD & Diseño Aeroespacial">
@@ -99,7 +100,7 @@ const latestPosts = allPosts
         ))}
       </div>
     </section>
-
+    <TunelDeViento />
     <section id="servicios" class="py-16 md:py-24">
       <h2 class="text-2xl md:text-4xl font-bold mb-8 md:mb-12 text-center text-white">Servicios de Ingeniería</h2>
       
