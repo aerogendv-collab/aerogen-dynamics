@@ -10,6 +10,7 @@ const {
   title, 
   description = "Análisis CFD avanzado y diseño CAD para aeronaves, drones FPV y VTOLs. Validación virtual para optimizar el vuelo píxel a píxel."
 } = Astro.props;
+import CookieBanner from '../components/CookieBanner.astro';
 ---
 
 <!doctype html>
@@ -39,6 +40,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-THKM6638"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
+      <slot />
     <slot />
+      <CookieBanner />
+    </body>
+  </html>
   </body>
 </html>

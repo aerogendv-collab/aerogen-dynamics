@@ -1,0 +1,81 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Calculadora de Precios | Aerogen Dynamics">
+  <main class="max-w-4xl mx-auto px-6 py-20 mt-16">
+    
+    <header class="mb-12 text-center">
+      <h1 class="text-4xl font-extrabold text-white mb-4">Presupuesto <span class="text-sky-400">Transparente</span></h1>
+      <p class="text-lg text-slate-400 max-w-2xl mx-auto">
+        Como talento emergente en ingeniería, ofrezco rigor técnico a precios accesibles para startups y proyectos en fase semilla. Calcula tu estimación al instante.
+      </p>
+    </header>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
+      <form id="calc-form" class="space-y-6">
+        
+        <div>
+          <label class="block text-sky-400 font-semibold mb-2">1. ¿Qué servicio necesitas?</label>
+          <select id="servicio" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg p-3 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none">
+            <option value="50">Limpieza y preparación de modelo CAD (Desde 50€)</option>
+            <option value="120">Análisis CFD Básico - 1 Condición de vuelo (Desde 120€)</option>
+            <option value="250">Estudio Aerodinámico/Térmico Completo (Desde 250€)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sky-400 font-semibold mb-2">2. Complejidad de la geometría</label>
+          <select id="complejidad" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg p-3 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none">
+            <option value="1">Geometría sencilla (Piezas sueltas, perfiles 2D)</option>
+            <option value="1.5">Geometría media (Dron ensamblado básico) (+50%)</option>
+            <option value="2">Geometría compleja (VTOL completo con rotores) (+100%)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sky-400 font-semibold mb-2">3. Plazo de entrega</label>
+          <select id="urgencia" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg p-3 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none">
+            <option value="0">Plazo estándar (1-2 semanas)</option>
+            <option value="60">Prioridad Express (+60€)</option>
+          </select>
+        </div>
+
+      </form>
+
+      <div class="mt-10 pt-8 border-t border-slate-800 text-center">
+        <p class="text-slate-400 mb-2">Inversión estimada:</p>
+        <div class="text-5xl font-bold text-white mb-6">
+          <span id="precio-total">50</span><span class="text-3xl text-sky-400">€</span>
+        </div>
+        <a href="mailto:tu-email@ejemplo.com" class="inline-block bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold py-3 px-8 rounded-full transition-colors">
+          Solicitar Presupuesto Exacto
+        </a>
+        <p class="text-xs text-slate-500 mt-4">*Este precio es una estimación. Cada proyecto se evalúa individualmente para garantizar la máxima calidad técnica.</p>
+      </div>
+    </div>
+
+  </main>
+
+  <script is:inline>
+    // Buscamos los elementos en la página
+    const form = document.getElementById('calc-form');
+    const servicio = document.getElementById('servicio');
+    const complejidad = document.getElementById('complejidad');
+    const urgencia = document.getElementById('urgencia');
+    const precioTotal = document.getElementById('precio-total');
+
+    // Función que calcula las mates
+    function calcularPrecio() {
+      const base = parseFloat(servicio.value);
+      const mult = parseFloat(complejidad.value);
+      const extra = parseFloat(urgencia.value);
+      
+      const total = (base * mult) + extra;
+      precioTotal.textContent = Math.round(total);
+    }
+
+    // Le decimos que calcule cada vez que el usuario cambie algo
+    form.addEventListener('change', calcularPrecio);
+  </script>
+</Layout>

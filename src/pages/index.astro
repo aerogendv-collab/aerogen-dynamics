@@ -1,5 +1,15 @@
 ---
 import Layout from '../layouts/Layout.astro';
+// Importación necesaria para buscar los artículos
+import { getCollection } from 'astro:content';
+
+// 1. Buscamos todos los artículos
+const allPosts = await getCollection('blog');
+
+// 2. Los ordenamos por fecha y nos quedamos solo con los 2 más nuevos (.slice(0, 2))
+const latestPosts = allPosts
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 2); 
 ---
 
 <Layout title="Aerogen Dynamics | CFD & Diseño Aeroespacial">
@@ -11,7 +21,9 @@ import Layout from '../layouts/Layout.astro';
       </div>
       <ul class="hidden md:flex gap-8 text-sm font-medium text-slate-400">
         <li><a href="#casos-estudio" class="hover:text-white transition-colors cursor-pointer">Casos de Estudio</a></li>
+        </li><a href="/blog" class="hover:text-white transition-colors cursor-pointer">Blog</a></li>
         <li><a href="#servicios" class="hover:text-white transition-colors cursor-pointer">Servicios</a></li>
+        </li><a href="/precios" class="hover:text-white transition-colors cursor-pointer">Precios</a></li>
         <li><a href="#sobre-mi" class="hover:text-white transition-colors cursor-pointer">Sobre mí</a></li>
       </ul>
       <a href="#contacto" class="hidden sm:inline-block border border-slate-700 hover:border-slate-500 text-sm font-semibold py-2 px-4 rounded-lg transition-colors text-white">
@@ -52,6 +64,38 @@ import Layout from '../layouts/Layout.astro';
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path>
         </svg>
         <p class="text-slate-500 font-mono text-xs md:text-sm tracking-widest text-center px-4">[ RENDER CFD SPEEDYBEE ]</p>
+      </div>
+    </section>
+    <section class="py-20 max-w-5xl mx-auto px-6 border-t border-slate-800/50 mt-12">
+      <div class="flex flex-col md:flex-row justify-between items-end mb-10 gap-4">
+        <div>
+          <h2 class="text-3xl font-bold text-white mb-2">Últimos <span class="text-sky-400">Análisis</span></h2>
+          <p class="text-slate-400">Descubre nuestros últimos estudios sobre aerodinámica y CFD.</p>
+        </div>
+        <a href="/blog" class="inline-flex items-center text-sm font-medium text-slate-300 hover:text-sky-400 transition-colors bg-slate-900 py-2 px-4 rounded-full border border-slate-800 hover:border-sky-500">
+          Ver todo el blog
+          <svg class="w-4 h-4 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+        </a>
+      </div>
+
+      <div class="grid gap-6 md:grid-cols-2">
+        {latestPosts.map((post) => (
+          <a href={`/blog/${post.id}`} class="group block bg-slate-900 border border-slate-800 rounded-2xl p-6 hover:border-sky-500 hover:bg-slate-800/50 transition-all duration-300 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1 h-full bg-sky-500 transform scale-y-0 group-hover:scale-y-100 transition-transform origin-bottom"></div>
+            
+            <time class="text-xs text-sky-400 font-bold uppercase tracking-wider mb-3 block">
+              {post.data.pubDate.toLocaleDateString('es-ES', { month: 'short', day: 'numeric', year: 'numeric' })}
+            </time>
+            <h3 class="text-xl font-bold text-white group-hover:text-sky-400 transition-colors mb-2">
+              {post.data.title}
+            </h3>
+            <p class="text-slate-400 text-sm line-clamp-2">
+              {post.data.description}
+            </p>
+          </a>
+        ))}
       </div>
     </section>
 
@@ -147,6 +191,17 @@ import Layout from '../layouts/Layout.astro';
               Enviar Propuesta de Análisis
             </button>
           </form>
+        <div class="mt-16 text-center bg-slate-900/50 border border-slate-800 p-8 md:p-12 rounded-3xl shadow-lg">
+          <h3 class="text-2xl font-bold text-white mb-3">¿Aún no estás listo para enviar un mensaje?</h3>
+          <p class="text-slate-400 mb-8 max-w-2xl mx-auto">
+            La transparencia es fundamental. Usa mi simulador interactivo para obtener una estimación de costes instantánea y sin ningún compromiso.
+          </p>
+          <a href="/precios" class="inline-flex items-center justify-center bg-transparent border-2 border-sky-500 text-sky-400 hover:bg-sky-500 hover:text-slate-950 font-bold py-3 px-8 rounded-full transition-all duration-300 hover:shadow-[0_0_20px_rgba(56,189,248,0.4)]">
+            <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            Abrir Calculadora de Precios
+          </a>
         </div>
       </div>
     </section>

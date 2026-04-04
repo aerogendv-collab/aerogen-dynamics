@@ -1,0 +1,53 @@
+---
+// Componente de Banner de Cookies
+---
+
+<div id="cookie-banner" class="fixed bottom-0 inset-x-0 pb-4 sm:pb-6 z-50 hidden">
+  <div class="max-w-4xl mx-auto px-4">
+    <div class="p-5 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl shadow-[0_-10px_40px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row items-center justify-between gap-4">
+      
+      <div class="text-sm text-slate-300 leading-relaxed">
+        <p>
+          <strong>Aerogen Dynamics</strong> utiliza cookies propias y de terceros (Google Analytics) para medir el tráfico y mejorar tu experiencia. 
+          Al hacer clic en "Aceptar", das tu consentimiento. Tienes más detalles en nuestra <a href="/privacidad" class="text-sky-400 hover:underline font-medium">Política de Privacidad</a>.
+        </p>
+      </div>
+
+      <div class="flex gap-3 flex-shrink-0 w-full sm:w-auto justify-end">
+        <button id="btn-rechazar" class="px-4 py-2.5 text-sm font-medium text-slate-300 hover:text-white border border-slate-700 hover:bg-slate-800 rounded-lg transition-colors w-full sm:w-auto">
+          Rechazar
+        </button>
+        <button id="btn-aceptar" class="px-4 py-2.5 text-sm font-bold text-slate-950 bg-sky-500 hover:bg-sky-400 rounded-lg transition-colors w-full sm:w-auto shadow-[0_0_15px_rgba(56,189,248,0.3)]">
+          Aceptar Cookies
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  // Script para gestionar la aparición del banner
+  document.addEventListener('DOMContentLoaded', () => {
+    const banner = document.getElementById('cookie-banner');
+    const btnAceptar = document.getElementById('btn-aceptar');
+    const btnRechazar = document.getElementById('btn-rechazar');
+
+    // Si no hay registro en el navegador, mostramos el banner
+    if (!localStorage.getItem('cookieConsent')) {
+      banner.classList.remove('hidden');
+    }
+
+    // Si acepta, lo guardamos y ocultamos
+    btnAceptar.addEventListener('click', () => {
+      localStorage.setItem('cookieConsent', 'accepted');
+      banner.classList.add('hidden');
+    });
+
+    // Si rechaza, lo guardamos y ocultamos
+    btnRechazar.addEventListener('click', () => {
+      localStorage.setItem('cookieConsent', 'rejected');
+      banner.classList.add('hidden');
+    });
+  });
+</script>
