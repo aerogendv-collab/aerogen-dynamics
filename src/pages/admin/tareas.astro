@@ -1,0 +1,90 @@
+---
+import '../../styles/global.css';
+import { supabase } from '../../lib/supabase';
+
+let isAuthenticated = Astro.cookies.get('admin_access')?.value === 'true';
+if (!isAuthenticated) return Astro.redirect('/admin/crm');
+
+// Manejar cambios de estado
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const action = formData.get('action');
+
+  if (action === 'update_task') {
+    await supabase.from('tareas').update({ estado: formData.get('nuevo_estado') }).eq('id', formData.get('id'));
+  } else if (action === 'add_task') {
+    await supabase.from('tareas').insert([{
+      titulo: formData.get('titulo'),
+      cliente_id: formData.get('cliente_id'),
+      estado: 'Backlog'
+    }]);
+  }
+  return Astro.redirect('/admin/tareas');
+}
+
+const { data: tareas } = await supabase.from('tareas').select('*, clientes(empresa)');
+const { data: clientes } = await supabase.from('clientes').select('id, empresa');
+
+const columnas = ['Backlog', 'Diseño CAD', 'Simulación CFD', 'Completado'];
+---
+
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Tareas I+D - AeroGen</title>
+</head>
+<body class="bg-slate-900 text-slate-100 p-8 font-sans">
+  <div class="max-w-7xl mx-auto">
+    <div class="no-print flex flex-col md:flex-row justify-between items-center mb-8 bg-slate-900 text-white p-4 rounded-lg shadow-md gap-4">
+        <div class="flex flex-wrap gap-4 md:gap-6 text-sm md:text-base">
+            <a href="/admin/crm" class="text-slate-400 hover:text-white font-semibold transition-colors">📊 CRM Ventas</a>
+            <a href="/admin/tareas" class="text-white font-bold border-b-2 border-blue-500 pb-1">🧠 Tareas I+D</a>
+            <a href="/admin/rentabilidad" class="text-slate-400 hover:text-white font-semibold transition-colors">⏱️ Rentabilidad</a>
+            <a href="/admin/presupuestos" class="text-slate-400 hover:text-white font-semibold transition-colors">📄 Presupuestos</a>
+            <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">📚 Wiki</a>
+        </div>
+        <a href="/" class="text-sm text-slate-400 hover:text-white">Ir a la web ↗</a>
+    </div>
+
+    <div class="flex justify-between items-center mb-8">
+        <h1 class="text-3xl font-bold">Gestión de Ingeniería</h1>
+        <details class="bg-slate-800 p-2 rounded">
+            <summary class="cursor-pointer text-sm font-bold p-2">+ Nueva Tarea</summary>
+            <form method="POST" class="p-4 flex flex-col gap-2">
+                <input type="hidden" name="action" value="add_task" />
+                <input type="text" name="titulo" placeholder="Título de la tarea..." required class="bg-slate-700 p-2 rounded outline-none" />
+                <select name="cliente_id" class="bg-slate-700 p-2 rounded outline-none text-sm">
+                    {clientes?.map(c => <option value={c.id}>{c.empresa}</option>)}
+                </select>
+                <button class="bg-blue-600 p-2 rounded font-bold">Crear</button>
+            </form>
+        </details>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {columnas.map(col => (
+        <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700 min-h-[500px]">
+          <h2 class="font-bold text-slate-400 uppercase text-xs mb-4 tracking-widest">{col}</h2>
+          <div class="space-y-3">
+            {tareas?.filter(t => t.estado === col).map(tarea => (
+              <div class="bg-slate-800 p-4 rounded-lg shadow-lg border-l-4 border-blue-500 group">
+                <p class="font-bold text-sm mb-1">{tarea.titulo}</p>
+                <p class="text-xs text-slate-500 mb-3">{tarea.clientes?.empresa}</p>
+                
+                <form method="POST" class="opacity-0 group-hover:opacity-100 transition-opacity">
+                    <input type="hidden" name="action" value="update_task" />
+                    <input type="hidden" name="id" value={tarea.id} />
+                    <select name="nuevo_estado" onchange="this.form.submit()" class="bg-slate-900 text-[10px] p-1 rounded border border-slate-700 outline-none w-full">
+                        <option value="">Mover a...</option>
+                        {columnas.filter(c => c !== col).map(c => <option value={c}>{c}</option>)}
+                    </select>
+                </form>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</body>
+</html>

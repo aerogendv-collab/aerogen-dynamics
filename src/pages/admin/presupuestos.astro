@@ -1,0 +1,248 @@
+---
+import '../../styles/global.css';
+import { supabase } from '../../lib/supabase';
+
+// 1. SEGURIDAD
+let isAuthenticated = Astro.cookies.get('admin_access')?.value === 'true';
+if (!isAuthenticated) return Astro.redirect('/admin/crm');
+
+// 2. OBTENER CLIENTES (Para el desplegable)
+const { data: clientes } = await supabase.from('clientes').select('empresa, email, telefono').order('empresa', { ascending: true });
+
+// Fecha de hoy para el documento
+const fechaHoy = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
+const numeroPresupuesto = `PRQ-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+---
+
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Generador PDF - AeroGen</title>
+  <style>
+    /* Magia para que al imprimir en PDF solo se vea el folio A4 y se oculten los menús */
+    @media print {
+      body { background: white; margin: 0; padding: 0; }
+      .no-print { display: none !important; }
+      .print-area { box-shadow: none !important; border: none !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 font-sans min-h-screen flex flex-col md:flex-row">
+
+  <div class="no-print w-full md:w-1/3 bg-slate-900 text-white p-6 md:h-screen md:sticky top-0 overflow-y-auto shadow-xl z-10">
+    <div class="no-print flex flex-col md:flex-row justify-between items-center mb-8 bg-slate-900 text-white p-4 rounded-lg shadow-md gap-4">
+        <div class="flex flex-wrap gap-4 md:gap-6 text-sm md:text-base">
+            <a href="/admin/crm" class="text-slate-400 hover:text-white font-semibold transition-colors">📊 CRM Ventas</a>
+            <a href="/admin/tareas" class="text-slate-400 hover:text-white font-semibold transition-colors">🧠 Tareas I+D</a>
+            <a href="/admin/rentabilidad" class="text-slate-400 hover:text-white font-semibold transition-colors">⏱️ Rentabilidad</a>
+            <a href="/admin/presupuestos" class="text-slate-400 hover:text-white font-semibold transition-colors">📄 Presupuestos</a>
+            <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">📚 Wiki</a>
+        </div>
+        <a href="/" class="text-sm text-slate-400 hover:text-white">Ir a la web ↗</a>
+    </div>
+
+    <div class="space-y-6">
+      <div class="bg-slate-800 p-4 rounded-lg">
+        <label class="block text-xs font-bold text-slate-400 uppercase mb-2">Cliente</label>
+        <select id="clienteSelect" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white outline-none focus:border-blue-500">
+          <option value="">Selecciona un cliente de tu CRM...</option>
+          {clientes?.map(c => (
+            <option value={c.empresa}>{c.empresa}</option>
+          ))}
+          <option value="OTRO">Escribir a mano...</option>
+        </select>
+        <input type="text" id="clienteManual" placeholder="Nombre de la empresa" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white outline-none focus:border-blue-500 mt-2 hidden" />
+      </div>
+
+      <div class="bg-slate-800 p-4 rounded-lg">
+        <label class="block text-xs font-bold text-slate-400 uppercase mb-2">Servicios / Conceptos</label>
+        <div class="flex gap-2 mb-2">
+          <input type="text" id="conceptoNombre" placeholder="Ej: Simulación CFD" class="flex-1 bg-slate-900 border border-slate-700 rounded p-2 text-white outline-none focus:border-blue-500 text-sm" />
+          <input type="number" id="conceptoPrecio" placeholder="€" class="w-20 bg-slate-900 border border-slate-700 rounded p-2 text-white outline-none focus:border-blue-500 text-sm" />
+        </div>
+        <button id="btnAñadir" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded text-sm transition-colors">+ Añadir Concepto</button>
+      </div>
+
+      <div class="bg-slate-800 p-4 rounded-lg flex flex-col gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Validez de la oferta</label>
+          <input type="text" id="validez" value="30 días" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">IVA (%)</label>
+          <input type="number" id="ivaValor" value="21" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white outline-none text-sm" />
+        </div>
+      </div>
+
+      <button onclick="window.print()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+        🖨️ Descargar PDF
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-1 p-4 md:p-8 flex justify-center bg-slate-200 overflow-y-auto">
+    <div class="print-area bg-white shadow-2xl rounded-sm p-10 md:p-16 w-full max-w-[800px] min-h-[1130px] flex flex-col relative text-slate-800">
+      
+      <div class="flex justify-between items-start mb-12 border-b-2 border-slate-100 pb-8">
+        <div>
+          <h2 class="text-3xl font-black text-slate-900 tracking-tighter">AeroGen Dynamics</h2>
+          <p class="text-slate-500 text-sm mt-1">Ingeniería & Soluciones UAV</p>
+          <p class="text-slate-500 text-sm">contacto@aerogendynamics.com</p>
+        </div>
+        <div class="text-right">
+          <h1 class="text-4xl font-light text-slate-300 uppercase tracking-widest mb-2">Presupuesto</h1>
+          <p class="text-sm font-bold text-slate-700">Ref: {numeroPresupuesto}</p>
+          <p class="text-sm text-slate-500">Fecha: {fechaHoy}</p>
+        </div>
+      </div>
+
+      <div class="mb-12">
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1">Preparado para:</p>
+        <h3 id="docClienteNombre" class="text-xl font-bold text-slate-800">Nombre de la Empresa</h3>
+      </div>
+
+      <div class="flex-1">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b-2 border-slate-800 text-sm">
+              <th class="py-3 font-bold uppercase tracking-wide">Concepto / Servicio</th>
+              <th class="py-3 font-bold uppercase tracking-wide text-right w-32">Importe</th>
+            </tr>
+          </thead>
+          <tbody id="docListaConceptos">
+            <tr id="filaVacia" class="text-slate-400 italic">
+              <td class="py-4">Aún no has añadido ningún servicio...</td>
+              <td class="py-4 text-right">0.00 €</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-8 flex justify-end">
+        <div class="w-64">
+          <div class="flex justify-between py-2 text-sm border-b border-slate-200">
+            <span class="text-slate-500">Subtotal</span>
+            <span id="docSubtotal" class="font-semibold">0.00 €</span>
+          </div>
+          <div class="flex justify-between py-2 text-sm border-b border-slate-200">
+            <span class="text-slate-500">IVA (<span id="docIvaLabel">21</span>%)</span>
+            <span id="docIva" class="font-semibold">0.00 €</span>
+          </div>
+          <div class="flex justify-between py-3 text-lg font-bold text-slate-900 border-b-2 border-slate-900">
+            <span>Total</span>
+            <span id="docTotal">0.00 €</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-16 pt-8 border-t border-slate-100 text-xs text-slate-400 text-center">
+        <p>Este presupuesto tiene una validez de <span id="docValidez" class="font-bold">30 días</span> desde su fecha de emisión.</p>
+        <p>Para aceptar esta propuesta, por favor contacte con nosotros respondiendo al correo electrónico adjunto.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <script is:inline>
+    // Referencias
+    const clienteSelect = document.getElementById('clienteSelect');
+    const clienteManual = document.getElementById('clienteManual');
+    const docClienteNombre = document.getElementById('docClienteNombre');
+    
+    const validezInput = document.getElementById('validez');
+    const docValidez = document.getElementById('docValidez');
+    
+    const ivaInput = document.getElementById('ivaValor');
+    const docIvaLabel = document.getElementById('docIvaLabel');
+
+    const conceptoNombre = document.getElementById('conceptoNombre');
+    const conceptoPrecio = document.getElementById('conceptoPrecio');
+    const btnAñadir = document.getElementById('btnAñadir');
+    
+    const docListaConceptos = document.getElementById('docListaConceptos');
+    const docSubtotal = document.getElementById('docSubtotal');
+    const docIva = document.getElementById('docIva');
+    const docTotal = document.getElementById('docTotal');
+
+    let conceptos = [];
+
+    // Actualizar nombre del cliente
+    clienteSelect.addEventListener('change', (e) => {
+      if (e.target.value === 'OTRO') {
+        clienteManual.classList.remove('hidden');
+        docClienteNombre.innerText = clienteManual.value || 'Nombre de la Empresa';
+      } else {
+        clienteManual.classList.add('hidden');
+        docClienteNombre.innerText = e.target.value || 'Nombre de la Empresa';
+      }
+    });
+
+    clienteManual.addEventListener('input', (e) => {
+      docClienteNombre.innerText = e.target.value || 'Nombre de la Empresa';
+    });
+
+    // Actualizar Validez e IVA
+    validezInput.addEventListener('input', (e) => docValidez.innerText = e.target.value);
+    ivaInput.addEventListener('input', (e) => {
+      docIvaLabel.innerText = e.target.value;
+      renderTabla();
+    });
+
+    // Añadir conceptos
+    btnAñadir.addEventListener('click', () => {
+      const nombre = conceptoNombre.value.trim();
+      const precio = parseFloat(conceptoPrecio.value);
+
+      if (nombre && !isNaN(precio)) {
+        conceptos.push({ nombre, precio });
+        conceptoNombre.value = '';
+        conceptoPrecio.value = '';
+        conceptoNombre.focus();
+        renderTabla();
+      }
+    });
+
+    // Renderizar la tabla de precios
+    function renderTabla() {
+      if (conceptos.length === 0) return;
+
+      docListaConceptos.innerHTML = '';
+      let subtotal = 0;
+
+      conceptos.forEach((c, index) => {
+        subtotal += c.precio;
+        docListaConceptos.innerHTML += `
+          <tr class="border-b border-slate-100 group">
+            <td class="py-3 text-slate-700">
+              ${c.nombre}
+              <button onclick="borrarConcepto(${index})" class="no-print text-red-400 text-xs ml-2 opacity-0 group-hover:opacity-100 transition-opacity">Borrar</button>
+            </td>
+            <td class="py-3 text-right font-medium text-slate-800">${c.precio.toLocaleString('es-ES', {minimumFractionDigits: 2})} €</td>
+          </tr>
+        `;
+      });
+
+      const ivaPorcentaje = parseFloat(ivaInput.value) || 0;
+      const totalIva = subtotal * (ivaPorcentaje / 100);
+      const total = subtotal + totalIva;
+
+      docSubtotal.innerText = `${subtotal.toLocaleString('es-ES', {minimumFractionDigits: 2})} €`;
+      docIva.innerText = `${totalIva.toLocaleString('es-ES', {minimumFractionDigits: 2})} €`;
+      docTotal.innerText = `${total.toLocaleString('es-ES', {minimumFractionDigits: 2})} €`;
+    }
+
+    // Para poder borrar filas si te equivocas (disponible globalmente)
+    window.borrarConcepto = function(index) {
+      conceptos.splice(index, 1);
+      if (conceptos.length === 0) {
+        docListaConceptos.innerHTML = '<tr class="text-slate-400 italic"><td class="py-4">Aún no has añadido ningún servicio...</td><td class="py-4 text-right">0.00 €</td></tr>';
+        docSubtotal.innerText = '0.00 €';
+        docIva.innerText = '0.00 €';
+        docTotal.innerText = '0.00 €';
+      } else {
+        renderTabla();
+      }
+    }
+  </script>
+</body>
+</html>

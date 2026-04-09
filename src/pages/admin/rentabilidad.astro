@@ -1,0 +1,92 @@
+---
+import '../../styles/global.css';
+import { supabase } from '../../lib/supabase';
+
+let isAuthenticated = Astro.cookies.get('admin_access')?.value === 'true';
+if (!isAuthenticated) return Astro.redirect('/admin/crm');
+
+if (Astro.request.method === 'POST') {
+    const formData = await Astro.request.formData();
+    await supabase.from('registros_tiempo').insert([{
+        cliente_id: formData.get('cliente_id'),
+        minutos: formData.get('minutos'),
+        nota: formData.get('nota')
+    }]);
+    return Astro.redirect('/admin/rentabilidad');
+}
+
+const { data: clientes } = await supabase.from('clientes').select('*, registros_tiempo(minutos)');
+const COSTE_HORA_INGENIERIA = 60; // Define aquí tu coste interno por hora
+---
+
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Rentabilidad - AeroGen</title>
+</head>
+<body class="bg-slate-50 text-slate-800 p-8 font-sans">
+  <div class="max-w-5xl mx-auto">
+    
+    <div class="no-print flex flex-col md:flex-row justify-between items-center mb-8 bg-slate-900 text-white p-4 rounded-lg shadow-md gap-4">
+        <div class="flex flex-wrap gap-4 md:gap-6 text-sm md:text-base">
+            <a href="/admin/crm" class="text-slate-400 hover:text-white font-semibold transition-colors">📊 CRM Ventas</a>
+            <a href="/admin/tareas" class="text-slate-400 hover:text-white font-semibold transition-colors">🧠 Tareas I+D</a>
+            <a href="/admin/rentabilidad" class="text-white font-bold border-b-2 border-blue-500 pb-1">⏱️ Rentabilidad</a>
+            <a href="/admin/presupuestos" class="text-slate-400 hover:text-white font-semibold transition-colors">📄 Presupuestos</a>
+            <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">📚 Wiki</a>
+        </div>
+        <a href="/" class="text-sm text-slate-400 hover:text-white">Ir a la web ↗</a>
+    </div>
+
+    <h1 class="text-3xl font-bold mb-8">Análisis de Rentabilidad I+D</h1>
+
+    <div class="grid gap-6">
+      {clientes?.map(c => {
+        const totalMinutos = c.registros_tiempo?.reduce((acc, curr) => acc + curr.minutos, 0) || 0;
+        const horasTotales = (totalMinutos / 60).toFixed(1);
+        const costeReal = (Number(horasTotales) * COSTE_HORA_INGENIERIA);
+        const margen = c.presupuesto_estimado - costeReal;
+
+        return (
+          <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-bold">{c.empresa}</h2>
+              <p class="text-sm text-slate-500">Ingreso: <span class="font-bold">{c.presupuesto_estimado}€</span></p>
+            </div>
+            
+            <div class="text-center px-8 border-x">
+              <p class="text-xs text-slate-400 uppercase font-bold">Tiempo Invertido</p>
+              <p class="text-2xl font-mono font-bold">{horasTotales}h</p>
+            </div>
+
+            <div class="text-right">
+              <p class="text-xs text-slate-400 uppercase font-bold">Margen Real Est.</p>
+              <p class={`text-2xl font-bold ${margen < 0 ? 'text-red-500' : 'text-emerald-600'}`}>
+                {margen.toLocaleString('es-ES')} €
+              </p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+
+    <form method="POST" class="mt-12 bg-slate-800 text-white p-6 rounded-xl flex gap-4 items-end">
+        <div class="flex-1">
+            <label class="block text-xs mb-1">Cliente</label>
+            <select name="cliente_id" class="w-full bg-slate-700 p-2 rounded">
+                {clientes?.map(c => <option value={c.id}>{c.empresa}</option>)}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs mb-1">Minutos trabajados</label>
+            <input type="number" name="minutos" placeholder="60" class="bg-slate-700 p-2 rounded w-32" required />
+        </div>
+        <div class="flex-1">
+            <label class="block text-xs mb-1">¿Qué has hecho? (Diseño, simulación...)</label>
+            <input type="text" name="nota" class="bg-slate-700 p-2 rounded w-full" required />
+        </div>
+        <button class="bg-blue-600 px-6 py-2 rounded font-bold">Registrar Tiempo</button>
+    </form>
+  </div>
+</body>
+</html>

@@ -1,0 +1,244 @@
+---
+import '../../styles/global.css';
+import { supabase } from '../../lib/supabase';
+
+const ADMIN_PASSWORD = import.meta.env.ADMIN_PASSWORD;
+let isAuthenticated = Astro.cookies.get('admin_access')?.value === 'true';
+
+// 1. MOTOR DE ACCIONES
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const action = formData.get('action');
+
+  if (action === 'login') {
+    if (formData.get('password') === ADMIN_PASSWORD) {
+      Astro.cookies.set('admin_access', 'true', { path: '/' });
+      return Astro.redirect('/admin/crm');
+    }
+  }
+
+  if (action === 'logout') {
+    Astro.cookies.delete('admin_access', { path: '/' });
+    return Astro.redirect('/admin/crm');
+  }
+
+  if (isAuthenticated) {
+    if (action === 'add' || action === 'edit_full') {
+      const data = {
+        empresa: formData.get('empresa')?.toString(),
+        sector: formData.get('sector')?.toString(),
+        email: formData.get('email')?.toString(),
+        telefono: formData.get('telefono')?.toString(),
+        linkedin: formData.get('linkedin')?.toString(),
+        presupuesto_estimado: Number(formData.get('presupuesto_estimado')) || 0,
+        proximo_contacto: formData.get('proximo_contacto')?.toString() || null,
+        notas: formData.get('notas')?.toString()
+      };
+
+      if (action === 'add') await supabase.from('clientes').insert([data]);
+      if (action === 'edit_full') await supabase.from('clientes').update(data).eq('id', formData.get('id'));
+    } 
+    else if (action === 'update_status') {
+      await supabase.from('clientes').update({ estado: formData.get('estado') }).eq('id', formData.get('id'));
+    }
+    else if (action === 'delete') {
+      await supabase.from('clientes').delete().eq('id', formData.get('id'));
+    }
+    return Astro.redirect('/admin/crm');
+  }
+}
+
+// 2. OBTENER DATOS
+const { data: clientes } = await supabase.from('clientes').select('*').order('creado_en', { ascending: false });
+
+// 3. INTELIGENCIA DE NEGOCIO (DASHBOARD)
+let leadsActivos = 0;
+let pipelineTotal = 0;
+let clientesCerrados = 0;
+let sectores = {};
+
+if (clientes) {
+  clientes.forEach(c => {
+    if (c.estado !== 'Descartado') {
+      leadsActivos++;
+      pipelineTotal += Number(c.presupuesto_estimado || 0);
+      sectores[c.sector] = (sectores[c.sector] || 0) + 1;
+    }
+    if (c.estado === 'Cerrado') clientesCerrados++;
+  });
+}
+
+const tasaCierre = leadsActivos > 0 ? Math.round((clientesCerrados / leadsActivos) * 100) : 0;
+const sectorEstrella = Object.keys(sectores).length > 0 ? Object.keys(sectores).reduce((a, b) => sectores[a] > sectores[b] ? a : b) : 'N/A';
+const hoy = new Date().toISOString().split('T')[0];
+---
+
+<html lang="es">
+<head><meta charset="utf-8" /><title>Admin - AeroGen Dynamics</title></head>
+<body class="bg-slate-100 p-4 md:p-8 font-sans">
+
+  {!isAuthenticated ? (
+    <div class="max-w-md mx-auto mt-20 bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+      <h1 class="text-2xl font-bold mb-6 text-center">Acceso Restringido</h1>
+      <form method="POST" class="space-y-4">
+        <input type="hidden" name="action" value="login" />
+        <input type="password" name="password" placeholder="Contraseña maestra" required class="w-full border p-3 rounded-lg outline-none" />
+        <button type="submit" class="w-full bg-slate-800 text-white font-bold py-3 rounded-lg hover:bg-black">Entrar</button>
+      </form>
+    </div>
+  ) : (
+    <div class="max-w-6xl mx-auto">
+      <div class="no-print flex flex-col md:flex-row justify-between items-center mb-8 bg-slate-900 text-white p-4 rounded-lg shadow-md gap-4">
+        <div class="flex flex-wrap gap-4 md:gap-6 text-sm md:text-base">
+          <a href="/admin/crm" class="text-slate-400 hover:text-white font-semibold transition-colors">📊 CRM Ventas</a>
+          <a href="/admin/tareas" class="text-slate-400 hover:text-white font-semibold transition-colors">🧠 Tareas I+D</a>
+          <a href="/admin/rentabilidad" class="text-slate-400 hover:text-white font-semibold transition-colors">⏱️ Rentabilidad</a>
+          <a href="/admin/presupuestos" class="text-slate-400 hover:text-white font-semibold transition-colors">📄 Presupuestos</a>
+          <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">📚 Wiki</a>
+        </div>
+        <a href="/" class="text-sm text-slate-400 hover:text-white">Ir a la web ↗</a>
+      </div>
+      <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-slate-800">🚀 Pipeline B2B</h1>
+        <form method="POST"><input type="hidden" name="action" value="logout"/><button class="text-sm text-red-500 hover:underline">Cerrar Sesión</button></form>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+          <p class="text-sm text-slate-500 font-semibold uppercase">Pipeline Total</p>
+          <p class="text-2xl font-bold text-emerald-600">{pipelineTotal.toLocaleString('es-ES')} €</p>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+          <p class="text-sm text-slate-500 font-semibold uppercase">Leads Activos</p>
+          <p class="text-2xl font-bold text-blue-600">{leadsActivos}</p>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+          <p class="text-sm text-slate-500 font-semibold uppercase">Sector Estrella</p>
+          <p class="text-2xl font-bold text-slate-800">{sectorEstrella}</p>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+          <p class="text-sm text-slate-500 font-semibold uppercase">Tasa de Cierre</p>
+          <p class="text-2xl font-bold text-purple-600">{tasaCierre}%</p>
+        </div>
+      </div>
+
+      <details class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 mb-8 group">
+        <summary class="list-none cursor-pointer font-bold text-slate-700 flex justify-between items-center">
+          <span>+ Añadir nuevo prospecto</span>
+          <span class="group-open:rotate-180 transition-transform">▼</span>
+        </summary>
+        <form method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
+          <input type="hidden" name="action" value="add" />
+          <input type="text" name="empresa" placeholder="Empresa*" required class="border p-2 rounded col-span-2">
+          <input type="number" name="presupuesto_estimado" placeholder="Valor Estimado (€)" class="border p-2 rounded">
+          <select name="sector" class="border p-2 rounded">
+            <option value="Cine / FPV">Cine / FPV</option>
+            <option value="Agro / Forestal">Agro / Forestal</option>
+            <option value="Industria">Industria / Fabricación</option>
+            <option value="Otro">Otro</option>
+          </select>
+          <input type="email" name="email" placeholder="Email" class="border p-2 rounded">
+          <input type="tel" name="telefono" placeholder="Teléfono" class="border p-2 rounded">
+          <input type="text" name="linkedin" placeholder="LinkedIn" class="border p-2 rounded">
+          <div class="flex flex-col col-span-1">
+             <span class="text-xs text-slate-500 mb-1">Próximo contacto:</span>
+             <input type="date" name="proximo_contacto" class="border p-2 rounded text-sm">
+          </div>
+          <textarea name="notas" placeholder="Notas de la reunión..." class="border p-2 rounded col-span-1 md:col-span-3"></textarea>
+          <button type="submit" class="bg-blue-600 text-white rounded font-bold hover:bg-blue-700">Crear Lead</button>
+        </form>
+      </details>
+
+      <input type="text" id="buscador" placeholder="🔍 Buscar empresa..." class="w-full mb-4 border border-slate-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+
+      <div class="grid gap-4" id="listaClientes">
+        {clientes?.map((cliente) => (
+          <div class="bg-white p-5 rounded-lg shadow-sm border border-slate-200 cliente-card" data-nombre={cliente.empresa.toLowerCase()}>
+            <div class="flex flex-col md:flex-row justify-between gap-4">
+              
+              <div class="flex-1">
+                <div class="flex items-center gap-3 mb-1">
+                  <h3 class="text-xl font-bold text-slate-800">{cliente.empresa}</h3>
+                  <span class="text-xs bg-slate-100 px-2 py-1 rounded border uppercase font-bold text-slate-500">{cliente.sector}</span>
+                  {cliente.presupuesto_estimado > 0 && <span class="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-1 rounded border border-emerald-200">{cliente.presupuesto_estimado} €</span>}
+                </div>
+                
+                {cliente.proximo_contacto && (
+                  <p class={`text-sm font-semibold mb-2 ${cliente.proximo_contacto < hoy ? 'text-red-500' : cliente.proximo_contacto === hoy ? 'text-orange-500' : 'text-slate-500'}`}>
+                    ⏱️ Contactar: {new Date(cliente.proximo_contacto).toLocaleDateString('es-ES')}
+                    {cliente.proximo_contacto < hoy && ' (¡Atrasado!)'}
+                  </p>
+                )}
+
+                {cliente.notas && <p class="text-sm text-slate-600 italic bg-slate-50 p-2 rounded border mb-2">"{cliente.notas}"</p>}
+                
+                <div class="flex gap-4 text-xs text-slate-500">
+                  {cliente.email && <span>📧 {cliente.email}</span>}
+                  {cliente.telefono && <span>📞 {cliente.telefono}</span>}
+                </div>
+              </div>
+
+              <div class="flex items-start gap-2">
+                <form method="POST" class="flex gap-1">
+                  <input type="hidden" name="action" value="update_status" />
+                  <input type="hidden" name="id" value={cliente.id} />
+                  <select name="estado" onchange="this.form.submit()" class="text-sm font-bold border rounded bg-slate-50 p-2 outline-none cursor-pointer">
+                    <option value="Leads" selected={cliente.estado === 'Leads'}>🎯 Lead</option>
+                    <option value="Contactado" selected={cliente.estado === 'Contactado'}>🤝 Contactado</option>
+                    <option value="Reunión" selected={cliente.estado === 'Reunión'}>📅 Reunión</option>
+                    <option value="Cerrado" selected={cliente.estado === 'Cerrado'}>🏆 Cerrado</option>
+                    <option value="Descartado" selected={cliente.estado === 'Descartado'}>❌ Descartado</option>
+                  </select>
+                </form>
+
+                <form method="POST" onsubmit="return confirm('¿Seguro que quieres borrar a esta empresa?')">
+                  <input type="hidden" name="action" value="delete" />
+                  <input type="hidden" name="id" value={cliente.id} />
+                  <button class="p-2 text-red-400 hover:text-red-600">🗑️</button>
+                </form>
+              </div>
+            </div>
+            
+            <details class="mt-3 border-t pt-2">
+              <summary class="text-xs text-blue-500 cursor-pointer hover:underline">Editar todos los datos</summary>
+              <form method="POST" class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
+                <input type="hidden" name="action" value="edit_full" />
+                <input type="hidden" name="id" value={cliente.id} />
+                <input type="text" name="empresa" value={cliente.empresa} class="text-xs border p-2 rounded" />
+                <input type="number" name="presupuesto_estimado" value={cliente.presupuesto_estimado} class="text-xs border p-2 rounded" />
+                <select name="sector" class="text-xs border p-2 rounded">
+                  <option value="Cine / FPV" selected={cliente.sector === 'Cine / FPV'}>Cine / FPV</option>
+                  <option value="Agro / Forestal" selected={cliente.sector === 'Agro / Forestal'}>Agro / Forestal</option>
+                  <option value="Industria" selected={cliente.sector === 'Industria'}>Industria</option>
+                  <option value="Otro" selected={cliente.sector === 'Otro'}>Otro</option>
+                </select>
+                <input type="date" name="proximo_contacto" value={cliente.proximo_contacto} class="text-xs border p-2 rounded" />
+                <input type="email" name="email" value={cliente.email} class="text-xs border p-2 rounded" />
+                <input type="tel" name="telefono" value={cliente.telefono} class="text-xs border p-2 rounded" />
+                <textarea name="notas" class="text-xs border p-2 rounded col-span-2">{cliente.notas}</textarea>
+                <button type="submit" class="bg-slate-800 text-white text-xs rounded py-2 col-span-2 md:col-span-4 font-bold">Guardar Cambios</button>
+              </form>
+            </details>
+          </div>
+        ))}
+      </div>
+    </div>
+  )}
+
+  <script is:inline>
+    const buscador = document.getElementById('buscador');
+    const tarjetas = document.querySelectorAll('.cliente-card');
+
+    if(buscador) {
+      buscador.addEventListener('input', (e) => {
+        const texto = e.target.value.toLowerCase();
+        tarjetas.forEach(tarjeta => {
+          const nombre = tarjeta.getAttribute('data-nombre');
+          tarjeta.style.display = nombre.includes(texto) ? 'block' : 'none';
+        });
+      });
+    }
+  </script>
+
+</body>
+</html>

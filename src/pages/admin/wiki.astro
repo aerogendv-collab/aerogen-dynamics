@@ -1,0 +1,119 @@
+---
+import '../../styles/global.css';
+import { supabase } from '../../lib/supabase';
+
+// 1. SEGURIDAD (Reutilizamos la sesión del CRM)
+let isAuthenticated = Astro.cookies.get('admin_access')?.value === 'true';
+
+if (!isAuthenticated) {
+  return Astro.redirect('/admin/crm'); // Si no hay sesión, lo mandamos a que ponga la clave en el CRM
+}
+
+// 2. MOTOR DE ACCIONES
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const action = formData.get('action');
+
+  if (action === 'add') {
+    const data = {
+      titulo: formData.get('titulo')?.toString(),
+      tipo_proyecto: formData.get('tipo_proyecto')?.toString(),
+      problema: formData.get('problema')?.toString(),
+      solucion: formData.get('solucion')?.toString()
+    };
+    await supabase.from('wiki_proyectos').insert([data]);
+  } 
+  else if (action === 'delete') {
+    await supabase.from('wiki_proyectos').delete().eq('id', formData.get('id'));
+  }
+  return Astro.redirect('/admin/wiki');
+}
+
+// 3. OBTENER DATOS DE LA WIKI
+const { data: apuntes } = await supabase.from('wiki_proyectos').select('*').order('creado_en', { ascending: false });
+---
+
+<html lang="es">
+<head><meta charset="utf-8" /><title>Wiki Ingeniería - AeroGen</title></head>
+<body class="bg-slate-50 p-4 md:p-8 font-sans">
+
+  <div class="max-w-6xl mx-auto">
+    <div class="flex justify-between items-center mb-8 bg-slate-900 text-white p-4 rounded-lg shadow-md">
+        <div class="flex gap-4 md:gap-6">
+            <a href="/admin/crm" class="text-slate-400 hover:text-white font-semibold transition-colors">📊 CRM Ventas</a>
+            <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">🧠 Wiki Ingeniería</a>
+            <a href="/admin/presupuestos" class="text-slate-400 hover:text-white font-semibold transition-colors">📄 Presupuestos</a>
+        </div>
+      <a href="/" class="text-sm text-slate-400 hover:text-white">Ir a la web pública ↗</a>
+    </div>
+
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-slate-800">Base de Conocimiento Técnico</h1>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 mb-8 border-l-4 border-l-blue-600">
+      <h2 class="font-bold text-slate-700 mb-4 text-lg">Añadir nueva lección aprendida</h2>
+      <form method="POST" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <input type="hidden" name="action" value="add" />
+        
+        <input type="text" name="titulo" placeholder="Título (Ej: Vibraciones en chasis hexacóptero)" required class="border p-3 rounded bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500">
+        
+        <select name="tipo_proyecto" class="border p-3 rounded bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="CFD / Aerodinámica">CFD / Aerodinámica</option>
+          <option value="Diseño Estructural">Diseño Estructural</option>
+          <option value="Electrónica / Motores">Electrónica / Motores</option>
+          <option value="Materiales">Materiales (Carbono/PLA/etc)</option>
+        </select>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-bold text-red-500 uppercase tracking-wide">El Problema / Reto</label>
+          <textarea name="problema" rows="3" placeholder="¿Qué falló o qué querías resolver?" class="border p-3 rounded bg-red-50/30 border-red-100 outline-none focus:border-red-400"></textarea>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-bold text-emerald-600 uppercase tracking-wide">La Solución Aplicada</label>
+          <textarea name="solucion" rows="3" placeholder="¿Cómo lo solucionaste para que no vuelva a pasar?" class="border p-3 rounded bg-emerald-50/30 border-emerald-100 outline-none focus:border-emerald-400"></textarea>
+        </div>
+
+        <button type="submit" class="bg-slate-900 text-white rounded-lg font-bold hover:bg-black py-3 md:col-span-2 mt-2 transition-colors">Guardar en la Wiki</button>
+      </form>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {apuntes?.map((apunte) => (
+        <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+          <div class="bg-slate-100 p-4 border-b border-slate-200 flex justify-between items-start">
+            <div>
+              <span class="text-[10px] bg-slate-800 text-white px-2 py-1 rounded font-bold uppercase tracking-wider">{apunte.tipo_proyecto}</span>
+              <h3 class="text-lg font-bold text-slate-800 mt-2 leading-tight">{apunte.titulo}</h3>
+            </div>
+            <form method="POST" onsubmit="return confirm('¿Borrar este apunte?')">
+              <input type="hidden" name="action" value="delete" />
+              <input type="hidden" name="id" value={apunte.id} />
+              <button class="text-slate-400 hover:text-red-500 transition-colors">🗑️</button>
+            </form>
+          </div>
+          
+          <div class="p-5 flex-1 flex flex-col gap-4">
+            <div>
+              <h4 class="text-xs font-bold text-red-500 uppercase mb-1 flex items-center gap-1">⚠️ Problema</h4>
+              <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{apunte.problema}</p>
+            </div>
+            <div class="pt-4 border-t border-slate-100">
+              <h4 class="text-xs font-bold text-emerald-600 uppercase mb-1 flex items-center gap-1">💡 Solución</h4>
+              <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{apunte.solucion}</p>
+            </div>
+          </div>
+        </div>
+      ))}
+      
+      {(!apuntes || apuntes.length === 0) && (
+        <div class="md:col-span-2 text-center py-12 text-slate-500 border-2 border-dashed border-slate-300 rounded-lg">
+          Aún no hay lecciones aprendidas. ¡Registra tu primer avance técnico!
+        </div>
+      )}
+    </div>
+  </div>
+
+</body>
+</html>
