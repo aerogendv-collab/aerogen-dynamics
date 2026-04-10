@@ -1,0 +1,72 @@
+---
+import '../styles/global.css';
+import { supabase } from '../lib/supabase';
+
+let proyecto = null;
+let errorMsg = "";
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const clienteId = formData.get('clienteId');
+
+  const { data, error } = await supabase
+    .from('tareas')
+    .select('*, clientes(empresa)')
+    .eq('cliente_id', clienteId);
+
+  if (error || data.length === 0) {
+    errorMsg = "No se encontró ningún proyecto con ese ID.";
+  } else {
+    proyecto = data;
+  }
+}
+---
+
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <title>Estado de mi Proyecto - AeroGen</title>
+</head>
+<body class="bg-slate-900 text-white p-8">
+    <div class="max-w-2xl mx-auto">
+        <h1 class="text-3xl font-bold mb-8 text-center text-blue-400">Portal de Seguimiento AeroGen</h1>
+
+        { !proyecto ? (
+            <div class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-xl">
+                <p class="mb-4 text-slate-300">Introduce tu ID de cliente para ver los avances de ingeniería:</p>
+                <form method="POST" class="flex gap-2">
+                    <input type="number" name="clienteId" placeholder="Ej: 12" required 
+                           class="flex-1 bg-slate-700 p-3 rounded-lg outline-none border border-slate-600 focus:border-blue-500" />
+                    <button class="bg-blue-600 px-6 py-3 rounded-lg font-bold hover:bg-blue-500 transition-colors">Consultar</button>
+                </form>
+                {errorMsg && <p class="mt-4 text-red-400 text-sm">{errorMsg}</p>}
+            </div>
+        ) : (
+            <div class="space-y-6">
+                <div class="bg-blue-900/30 p-4 rounded-lg border border-blue-500/50">
+                    <h2 class="text-xl font-bold">Cliente: {proyecto[0].clientes.empresa}</h2>
+                </div>
+                
+                <div class="space-y-4">
+                    {proyecto.map(t => (
+                        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 flex justify-between items-center">
+                            <div>
+                                <h3 class="font-bold text-lg">{t.titulo}</h3>
+                                <p class="text-slate-400 text-sm">{t.descripcion || 'En proceso técnico...'}</p>
+                            </div>
+                            <span class={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                                t.estado === 'Completado' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/50' : 
+                                t.estado === 'Simulación CFD' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/50' :
+                                'bg-blue-500/20 text-blue-400 border border-blue-500/50'
+                            }`}>
+                                {t.estado}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+                <a href="/estado" class="block text-center text-slate-500 text-sm hover:text-white">← Volver a consultar</a>
+            </div>
+        )}
+    </div>
+</body>
+</html>
