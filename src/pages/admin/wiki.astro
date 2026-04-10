@@ -41,8 +41,10 @@ const { data: apuntes } = await supabase.from('wiki_proyectos').select('*').orde
     <div class="flex justify-between items-center mb-8 bg-slate-900 text-white p-4 rounded-lg shadow-md">
         <div class="flex gap-4 md:gap-6">
             <a href="/admin/crm" class="text-slate-400 hover:text-white font-semibold transition-colors">📊 CRM Ventas</a>
-            <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">🧠 Wiki Ingeniería</a>
+            <a href="/admin/tareas" class="text-white font-bold border-b-2 border-blue-500 pb-1">🧠 Tareas I+D</a>
+            <a href="/admin/rentabilidad" class="text-slate-400 hover:text-white font-semibold transition-colors">⏱️ Rentabilidad</a>
             <a href="/admin/presupuestos" class="text-slate-400 hover:text-white font-semibold transition-colors">📄 Presupuestos</a>
+            <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">📚 Wiki</a>
         </div>
       <a href="/" class="text-sm text-slate-400 hover:text-white">Ir a la web pública ↗</a>
     </div>
