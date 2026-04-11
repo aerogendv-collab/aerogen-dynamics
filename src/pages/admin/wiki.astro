@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase';
 let isAuthenticated = Astro.cookies.get('admin_access')?.value === 'true';
 
 if (!isAuthenticated) {
-  return Astro.redirect('/admin/crm'); // Si no hay sesión, lo mandamos a que ponga la clave en el CRM
+  return Astro.redirect('/admin/crm');
 }
 
 // 2. MOTOR DE ACCIONES
@@ -21,11 +21,30 @@ if (Astro.request.method === 'POST') {
       problema: formData.get('problema')?.toString(),
       solucion: formData.get('solucion')?.toString()
     };
-    await supabase.from('wiki_proyectos').insert([data]);
+    
+    // Añadimos la captura del error
+    const { error } = await supabase.from('wiki_proyectos').insert([data]);
+    
+    // Si hay error, lo pintamos en la consola de Vercel/Localhost
+    if (error) {
+      console.error("🔥 ERROR AL GUARDAR EN SUPABASE:", error.message, error.details);
+    }
   } 
   else if (action === 'delete') {
     await supabase.from('wiki_proyectos').delete().eq('id', formData.get('id'));
   }
+  // --- NUEVA ACCIÓN DE EDITAR ---
+  else if (action === 'edit') {
+    const id = formData.get('id');
+    const data = {
+      titulo: formData.get('titulo')?.toString(),
+      tipo_proyecto: formData.get('tipo_proyecto')?.toString(),
+      problema: formData.get('problema')?.toString(),
+      solucion: formData.get('solucion')?.toString()
+    };
+    await supabase.from('wiki_proyectos').update(data).eq('id', id);
+  }
+  
   return Astro.redirect('/admin/wiki');
 }
 
@@ -35,16 +54,16 @@ const { data: apuntes } = await supabase.from('wiki_proyectos').select('*').orde
 
 <html lang="es">
 <head><meta charset="utf-8" /><title>Wiki Ingeniería - AeroGen</title></head>
-<body class="bg-slate-50 p-4 md:p-8 font-sans">
+<body class="bg-slate-50 p-4 md:p-8 font-sans relative">
 
   <div class="max-w-6xl mx-auto">
     <div class="flex justify-between items-center mb-8 bg-slate-900 text-white p-4 rounded-lg shadow-md">
         <div class="flex gap-4 md:gap-6">
             <a href="/admin/crm" class="text-slate-400 hover:text-white font-semibold transition-colors">📊 CRM Ventas</a>
-            <a href="/admin/tareas" class="text-white font-bold border-b-2 border-blue-500 pb-1">🧠 Tareas I+D</a>
+            <a href="/admin/tareas" class="text-slate-400 hover:text-white font-semibold transition-colors">🧠 Tareas I+D</a>
             <a href="/admin/rentabilidad" class="text-slate-400 hover:text-white font-semibold transition-colors">⏱️ Rentabilidad</a>
             <a href="/admin/presupuestos" class="text-slate-400 hover:text-white font-semibold transition-colors">📄 Presupuestos</a>
-            <a href="/admin/wiki" class="text-slate-400 hover:text-white font-semibold transition-colors">📚 Wiki</a>
+            <a href="/admin/wiki" class="text-white font-bold border-b-2 border-blue-500 pb-1">📚 Wiki</a>
         </div>
       <a href="/" class="text-sm text-slate-400 hover:text-white">Ir a la web pública ↗</a>
     </div>
@@ -89,11 +108,25 @@ const { data: apuntes } = await supabase.from('wiki_proyectos').select('*').orde
               <span class="text-[10px] bg-slate-800 text-white px-2 py-1 rounded font-bold uppercase tracking-wider">{apunte.tipo_proyecto}</span>
               <h3 class="text-lg font-bold text-slate-800 mt-2 leading-tight">{apunte.titulo}</h3>
             </div>
-            <form method="POST" onsubmit="return confirm('¿Borrar este apunte?')">
-              <input type="hidden" name="action" value="delete" />
-              <input type="hidden" name="id" value={apunte.id} />
-              <button class="text-slate-400 hover:text-red-500 transition-colors">🗑️</button>
-            </form>
+            
+            <div class="flex gap-3">
+              <button 
+                type="button"
+                class="btn-edit text-slate-400 hover:text-blue-600 transition-colors" 
+                title="Editar"
+                data-id={apunte.id}
+                data-titulo={apunte.titulo}
+                data-tipo={apunte.tipo_proyecto}
+                data-problema={apunte.problema}
+                data-solucion={apunte.solucion}
+              >✏️</button>
+              
+              <form method="POST" onsubmit="return confirm('¿Borrar este apunte?')">
+                <input type="hidden" name="action" value="delete" />
+                <input type="hidden" name="id" value={apunte.id} />
+                <button class="text-slate-400 hover:text-red-500 transition-colors" title="Borrar">🗑️</button>
+              </form>
+            </div>
           </div>
           
           <div class="p-5 flex-1 flex flex-col gap-4">
@@ -116,6 +149,75 @@ const { data: apuntes } = await supabase.from('wiki_proyectos').select('*').orde
       )}
     </div>
   </div>
+
+  <dialog id="editModal" class="p-0 rounded-lg shadow-xl border-0 backdrop:bg-slate-900/60 w-full max-w-2xl bg-transparent">
+    <div class="bg-white p-6 rounded-lg border-l-4 border-l-blue-600">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="font-bold text-slate-700 text-lg">Editar apunte</h2>
+        <button id="closeModal" class="text-slate-400 hover:text-red-500 font-bold text-xl">✕</button>
+      </div>
+      
+      <form method="POST" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <input type="hidden" name="action" value="edit" />
+        <input type="hidden" name="id" id="edit-id" />
+        
+        <input type="text" name="titulo" id="edit-titulo" required class="border p-3 rounded bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500">
+        
+        <select name="tipo_proyecto" id="edit-tipo" class="border p-3 rounded bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="CFD / Aerodinámica">CFD / Aerodinámica</option>
+          <option value="Diseño Estructural">Diseño Estructural</option>
+          <option value="Electrónica / Motores">Electrónica / Motores</option>
+          <option value="Materiales">Materiales (Carbono/PLA/etc)</option>
+        </select>
+
+        <div class="flex flex-col gap-1 md:col-span-2">
+          <label class="text-xs font-bold text-red-500 uppercase tracking-wide">El Problema / Reto</label>
+          <textarea name="problema" id="edit-problema" rows="3" class="border p-3 rounded bg-red-50/30 border-red-100 outline-none focus:border-red-400"></textarea>
+        </div>
+
+        <div class="flex flex-col gap-1 md:col-span-2">
+          <label class="text-xs font-bold text-emerald-600 uppercase tracking-wide">La Solución Aplicada</label>
+          <textarea name="solucion" id="edit-solucion" rows="3" class="border p-3 rounded bg-emerald-50/30 border-emerald-100 outline-none focus:border-emerald-400"></textarea>
+        </div>
+
+        <button type="submit" class="bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 py-3 md:col-span-2 mt-2 transition-colors">Guardar Cambios</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    const modal = document.getElementById('editModal');
+    const closeBtn = document.getElementById('closeModal');
+
+    // 1. Al hacer clic en el lápiz, cargamos los datos en el modal y lo abrimos
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const data = e.currentTarget.dataset;
+        
+        document.getElementById('edit-id').value = data.id;
+        document.getElementById('edit-titulo').value = data.titulo;
+        document.getElementById('edit-tipo').value = data.tipo;
+        document.getElementById('edit-problema').value = data.problema;
+        document.getElementById('edit-solucion').value = data.solucion;
+        
+        modal.showModal();
+      });
+    });
+
+    // 2. Cerrar con la X
+    closeBtn.addEventListener('click', () => modal.close());
+
+    // 3. Cerrar al hacer clic fuera del modal
+    modal.addEventListener('click', (e) => {
+      const dialogDimensions = modal.getBoundingClientRect();
+      if (
+        e.clientX < dialogDimensions.left || e.clientX > dialogDimensions.right ||
+        e.clientY < dialogDimensions.top || e.clientY > dialogDimensions.bottom
+      ) {
+        modal.close();
+      }
+    });
+  </script>
 
 </body>
 </html>

@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 let isAuthenticated = Astro.cookies.get('admin_access')?.value === 'true';
 if (!isAuthenticated) return Astro.redirect('/admin/crm');
 
-// Manejar cambios de estado
+// Manejar cambios de estado, borrado y edición
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
   const action = formData.get('action');
@@ -18,6 +18,13 @@ if (Astro.request.method === 'POST') {
       cliente_id: formData.get('cliente_id'),
       estado: 'Backlog'
     }]);
+  } else if (action === 'delete_task') {
+    await supabase.from('tareas').delete().eq('id', formData.get('id'));
+  } else if (action === 'edit_task') {
+    await supabase.from('tareas').update({ 
+        titulo: formData.get('titulo'),
+        cliente_id: formData.get('cliente_id') 
+    }).eq('id', formData.get('id'));
   }
   return Astro.redirect('/admin/tareas');
 }
@@ -48,15 +55,15 @@ const columnas = ['Backlog', 'Diseño CAD', 'Simulación CFD', 'Completado'];
 
     <div class="flex justify-between items-center mb-8">
         <h1 class="text-3xl font-bold">Gestión de Ingeniería</h1>
-        <details class="bg-slate-800 p-2 rounded">
-            <summary class="cursor-pointer text-sm font-bold p-2">+ Nueva Tarea</summary>
-            <form method="POST" class="p-4 flex flex-col gap-2">
+        <details class="bg-slate-800 p-2 rounded shadow-lg border border-slate-700">
+            <summary class="cursor-pointer text-sm font-bold p-2 text-blue-400">+ Nueva Tarea</summary>
+            <form method="POST" class="p-4 flex flex-col gap-2 w-64">
                 <input type="hidden" name="action" value="add_task" />
-                <input type="text" name="titulo" placeholder="Título de la tarea..." required class="bg-slate-700 p-2 rounded outline-none" />
+                <input type="text" name="titulo" placeholder="Título de la tarea..." required class="bg-slate-700 p-2 rounded outline-none text-sm" />
                 <select name="cliente_id" class="bg-slate-700 p-2 rounded outline-none text-sm">
                     {clientes?.map(c => <option value={c.id}>{c.empresa}</option>)}
                 </select>
-                <button class="bg-blue-600 p-2 rounded font-bold">Crear</button>
+                <button class="bg-blue-600 p-2 rounded font-bold text-sm hover:bg-blue-500">Crear</button>
             </form>
         </details>
     </div>
@@ -64,17 +71,32 @@ const columnas = ['Backlog', 'Diseño CAD', 'Simulación CFD', 'Completado'];
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       {columnas.map(col => (
         <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700 min-h-[500px]">
-          <h2 class="font-bold text-slate-400 uppercase text-xs mb-4 tracking-widest">{col}</h2>
+          <h2 class="font-bold text-slate-400 uppercase text-[10px] mb-4 tracking-[0.2em]">{col}</h2>
           <div class="space-y-3">
             {tareas?.filter(t => t.estado === col).map(tarea => (
-              <div class="bg-slate-800 p-4 rounded-lg shadow-lg border-l-4 border-blue-500 group">
-                <p class="font-bold text-sm mb-1">{tarea.titulo}</p>
-                <p class="text-xs text-slate-500 mb-3">{tarea.clientes?.empresa}</p>
+              <div class="bg-slate-800 p-4 rounded-lg shadow-lg border-l-4 border-blue-500 group relative">
                 
-                <form method="POST" class="opacity-0 group-hover:opacity-100 transition-opacity">
+                <div class="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                        class="btn-edit text-slate-500 hover:text-blue-400 text-xs"
+                        data-id={tarea.id}
+                        data-titulo={tarea.titulo}
+                        data-cliente={tarea.cliente_id}
+                    >✏️</button>
+                    <form method="POST" onsubmit="return confirm('¿Eliminar tarea definitivamente?')">
+                        <input type="hidden" name="action" value="delete_task" />
+                        <input type="hidden" name="id" value={tarea.id} />
+                        <button class="text-slate-500 hover:text-red-500 text-xs">🗑️</button>
+                    </form>
+                </div>
+
+                <p class="font-bold text-sm mb-1 pr-10">{tarea.titulo}</p>
+                <p class="text-[10px] text-slate-500 mb-3 font-mono">{tarea.clientes?.empresa}</p>
+                
+                <form method="POST">
                     <input type="hidden" name="action" value="update_task" />
                     <input type="hidden" name="id" value={tarea.id} />
-                    <select name="nuevo_estado" onchange="this.form.submit()" class="bg-slate-900 text-[10px] p-1 rounded border border-slate-700 outline-none w-full">
+                    <select name="nuevo_estado" onchange="this.form.submit()" class="bg-slate-900 text-[10px] p-1.5 rounded border border-slate-700 outline-none w-full text-slate-400 cursor-pointer hover:border-slate-500">
                         <option value="">Mover a...</option>
                         {columnas.filter(c => c !== col).map(c => <option value={c}>{c}</option>)}
                     </select>
@@ -86,5 +108,54 @@ const columnas = ['Backlog', 'Diseño CAD', 'Simulación CFD', 'Completado'];
       ))}
     </div>
   </div>
+
+  <dialog id="editModal" class="p-0 rounded-lg shadow-2xl bg-slate-800 text-white border border-slate-600 backdrop:bg-slate-950/80">
+    <div class="p-6 w-80">
+        <h3 class="font-bold mb-4 border-b border-slate-700 pb-2">Editar Tarea</h3>
+        <form method="POST" class="flex flex-col gap-4">
+            <input type="hidden" name="action" value="edit_task" />
+            <input type="hidden" name="id" id="edit-id" />
+            
+            <div>
+                <label class="text-[10px] uppercase font-bold text-slate-500">Título</label>
+                <input type="text" name="titulo" id="edit-titulo" required class="w-full bg-slate-900 p-2 rounded border border-slate-700 outline-none mt-1" />
+            </div>
+
+            <div>
+                <label class="text-[10px] uppercase font-bold text-slate-500">Cliente</label>
+                <select name="cliente_id" id="edit-cliente" class="w-full bg-slate-900 p-2 rounded border border-slate-700 outline-none mt-1 text-sm">
+                    {clientes?.map(c => <option value={c.id}>{c.empresa}</option>)}
+                </select>
+            </div>
+
+            <div class="flex gap-2 mt-2">
+                <button type="button" id="closeModal" class="flex-1 bg-slate-700 p-2 rounded font-bold text-sm">Cancelar</button>
+                <button type="submit" class="flex-1 bg-blue-600 p-2 rounded font-bold text-sm">Guardar</button>
+            </div>
+        </form>
+    </div>
+  </dialog>
+
+  <script>
+    const modal = document.getElementById('editModal');
+    const closeBtn = document.getElementById('closeModal');
+
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const d = e.currentTarget.dataset;
+        document.getElementById('edit-id').value = d.id;
+        document.getElementById('edit-titulo').value = d.titulo;
+        document.getElementById('edit-cliente').value = d.cliente;
+        modal.showModal();
+      });
+    });
+
+    closeBtn.addEventListener('click', () => modal.close());
+    
+    // Cerrar al clickar fuera
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.close();
+    });
+  </script>
 </body>
 </html>

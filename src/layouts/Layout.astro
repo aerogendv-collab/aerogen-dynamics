@@ -46,6 +46,42 @@ const {
     <meta property="twitter:title" content={title} />
     <meta property="twitter:description" content={description} />
     <meta property="twitter:image" content={new URL(image, Astro.url)} />
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <script>
+      // Función para crear el aviso visual
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        
+        // Estilos según el tipo
+        const bgColor = type === 'success' ? 'bg-emerald-600' : 'bg-red-600';
+        
+        toast.className = `${bgColor} text-white px-6 py-3 rounded-lg shadow-2xl transform transition-all duration-500 translate-y-10 opacity-0 flex items-center gap-2 font-bold`;
+        toast.innerHTML = `<span>${type === 'success' ? '✅' : '❌'}</span> ${message}`;
+
+        container.appendChild(toast);
+
+        // Animación de entrada
+        setTimeout(() => {
+          toast.classList.remove('translate-y-10', 'opacity-0');
+        }, 100);
+
+        // Auto-eliminar después de 4 segundos
+        setTimeout(() => {
+          toast.classList.add('opacity-0');
+          setTimeout(() => toast.remove(), 500);
+        }, 4000);
+      }
+
+      // Detectar si venimos de una acción exitosa por la URL
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.has('success')) {
+        showToast('Operación realizada con éxito');
+        // Limpiar la URL para que no repita el toast al refrescar manual
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    </script>
   </head>
   
   <body class="bg-slate-950 text-slate-50 font-sans antialiased selection:bg-blue-500/30 selection:text-blue-200">
